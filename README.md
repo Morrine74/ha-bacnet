@@ -30,6 +30,7 @@ inside Home Assistant.
 | Schedules (weekly/exception) | 🧪 | `bacnet.read_schedule` / `bacnet.write_schedule` |
 | Graphical schedule editor | ✅ | Bundled Lovelace card (auto-registered) |
 | Heating circuit overview | ✅ | Bundled Lovelace card (auto-registered) |
+| Heat pump production overview | ✅ | Bundled Lovelace card (auto-registered) |
 | Alarms & events | 🧪 | `bacnet.acknowledge_alarm` service |
 | BACnet MS/TP (serial) | ⛔ | Planned |
 
@@ -214,6 +215,59 @@ to be typed. Roles accepted under `points`: `tFl`, `tRt`, `spTFl`, `valve`,
 setpoints `spCmf` / `spPcf` / `spEco` / `spPrt`, the limits `limCmf` /
 `limEco`, and the curve `xBase` / `yBase` / `xBp` / `yBp` / `xHi` / `yHi` /
 `yMin` / `yMax` / `expRad`.
+
+## Heat pump card (Lovelace card)
+
+A third bundled card shows a heat pump production plant, from the entities of
+a single installation (*Production chauffage et refroidissement*, …):
+
+- **Production synoptic** — every heat pump (off, heating, cooling, defrost,
+  fault; compressor frequency, power, water outlet / inlet, water pump), the
+  hot and chilled water buffer tanks (1 to 4 sensors, current setpoint, charge
+  request stages) and the main supply / return to the consumers. Only what
+  the installation exposes is drawn: with the points of the machines alone,
+  the card shows the machines alone.
+- **Refrigerant circuit** — compressor, water exchanger, expansion valve and
+  air coil of one machine, with the discharge, suction, condensing, liquid
+  line and coil temperatures. The high and low pressure sides swap with the
+  heating / cooling mode. A toggle (or a click on a machine) picks the heat
+  pump.
+- **Settings** — plant operation, hot / chilled water setpoints and requests,
+  then one list per heat pump (commands, states, protections). Only the
+  operator values open the **two-step write dialog**: manual mode, profile
+  selection, water setpoints and their differentials, acknowledgements, and
+  each machine's on/off, changeover and fault reset commands. States and
+  values computed by the controller are read-only and open their history.
+- **Other points** — every remaining point of the installation, folded.
+
+Heat pumps are the `Hpu1`, `Hpu2`, … levels of the plant tree (Siemens
+HCGen21x/22x), tanks its `HwStk` / `ChwStk` levels. Points are bound by the
+**short name** at the end of the BACnet object-name — the ABT ones
+(`…'RfCrtExtCtl'Cmd`, `'Flt`, `'PrPwr`, `…'SenSpCtl'SpTHw`) and the usual
+names of a Modbus-mapped machine (`TEauSor`, `TEauEnt`, `FreqCmp`, `Cmp`,
+`TRefoul`, `TAspi`, `TCond`, `TLiq`, `TDegiv`, `DefHP`, `DefBP`, …) — then by
+the French friendly label. A raw status whose label documents its codes
+(`Etat unité (1=Froid 2=Chauffage 8=Arrêt)`) is shown as text.
+
+```yaml
+type: custom:bacnet-heat-pump-card
+device: 0123456789abcdef          # HA device id of the installation
+title: "Production PAC"           # optional - defaults to the device name
+outside_temp: sensor.t_exterieure # optional - auto-detected on the controller
+sections: [synoptic, cycle, settings, others]   # optional
+points:                           # optional role -> entity overrides
+  spTHw: number.consigne_eau_chaude          # plant role
+  hp1.tOut: sensor.pac_1_sortie_eau          # role of heat pump 1
+  hotTank.prSpT: number.consigne_ballon      # hotTank. / coldTank.
+```
+
+Machine roles (`hp<n>.`): `onOff`, `chOvr`, `rst`, `cmp`, `freq`, `pwr`,
+`pump`, `flow`, `defrost`, `unitSta`, `htgClg`, `flt`, `comm`, the water
+temperatures `tOut` / `tIn`, and the circuit temperatures `tExt` / `tDis` /
+`tSuc` / `tCond` / `tLiq` / `tCoil`. Tank roles: `t`, `prSpT`, `req1`,
+`req2`. Plant roles: `opModMan`, `prOpMod`, `pltSta`, `prPrf`, `prfMan`,
+`spTHw`, `spTChw`, `diffHw`, `diffChw`, `hReq`, `cReq`, `tFlHw`, `tRtHw`,
+`tFlChw`, `tRtChw`.
 
 ## Development
 

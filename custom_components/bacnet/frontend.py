@@ -1,7 +1,7 @@
 """Automatic registration of the bundled Lovelace cards.
 
 Installing the integration is enough to make the BACnet cards (schedule editor,
-heating circuit) available in the dashboard: each JavaScript module is served by Home Assistant itself and
+heating circuit, heat pumps) available in the dashboard: each JavaScript module is served by Home Assistant itself and
 registered as a *persistent* Lovelace resource (the same mechanism HACS uses).
 
 Persistence matters: the previous approach (``add_extra_js_url``) only lives in
@@ -34,6 +34,7 @@ _LOGGER = logging.getLogger(__name__)
 CARD_FILENAMES = (
     "bacnet-schedule-card.js",
     "bacnet-heating-circuit-card.js",
+    "bacnet-heat-pump-card.js",
 )
 _LOVELACE_DIR = os.path.join(os.path.dirname(__file__), "lovelace")
 
