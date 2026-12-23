@@ -8,8 +8,9 @@
  *   - a hydraulic synoptic: supply / return pipes, mixing valve, pump(s),
  *     supply / return temperatures and the current supply setpoint;
  *   - the heating curve, drawn between its base and high points (the
- *     inflexion point is computed by the controller, hence read-only), with
- *     the current operating point; an end is edited by clicking it;
+ *     inflexion point is computed by the controller, hence read-only) or
+ *     through the points of a numbered curve (up to four), with the current
+ *     operating point; a point is edited by clicking it;
  *   - the operating mode, room setpoints and heating limits, writable in a
  *     two-step dialog (enter, then confirm) so nothing is written by accident;
  *   - every remaining point of the installation under "Other points".
@@ -197,12 +198,18 @@ const HC_ROLES = {
   spCCmf: { sn: ["SpCCmf"] },
   spCPcf: { sn: ["DSpCPcf"] },
   spCEco: { sn: ["SpCEco"] },
-  xBase: { sn: ["TOaDsgn", "TOa1HCrv"], re: /^temperature exterieure de base$/ },
-  yBase: { sn: ["SpTFlDs", "SpTFl1HCrv"], re: /cons\.temp\.dep pour temp ext\. reference/ },
+  xBase: { sn: ["TOaDsgn", "TOa1HCrv"], re: /^temperature exterieure de base$|^temp\. exterieure 1 pour courbe/ },
+  yBase: { sn: ["SpTFlDs", "SpTFl1HCrv"], re: /cons\.temp\.dep pour temp ext\. reference|depart 1 pour courbe/ },
   xBp: { sn: ["TOaBp"], re: /temp\. exterieure au point d'inflexion/ },
   yBp: { sn: ["SpTFlBp"], re: /depart au point d'inflexion/ },
-  xHi: { sn: ["TOaHi", "TOa2HCrv"], re: /^temperature exterieure haute$/ },
-  yHi: { sn: ["SpTFlHi", "SpTFl2HCrv"], re: /depart pour temp ext\. elevee/ },
+  xHi: { sn: ["TOaHi", "TOa2HCrv"], re: /^temperature exterieure haute$|^temp\. exterieure 2 pour courbe/ },
+  yHi: { sn: ["SpTFlHi", "SpTFl2HCrv"], re: /depart pour temp ext\. elevee|depart 2 pour courbe/ },
+  // The numbered curve block (`TOa<n>HCrv` / `SpTFl<n>HCrv`) has up to four
+  // points; its first two share the roles of the two-ended curve above.
+  x3: { sn: ["TOa3HCrv"], re: /^temp\. exterieure 3 pour courbe/ },
+  y3: { sn: ["SpTFl3HCrv"], re: /depart 3 pour courbe/ },
+  x4: { sn: ["TOa4HCrv"], re: /^temp\. exterieure 4 pour courbe/ },
+  y4: { sn: ["SpTFl4HCrv"], re: /depart 4 pour courbe/ },
   yMax: { sn: ["SpTFlMax"], re: /consigne maximum temperature depart/ },
   yMin: { sn: ["SpTFlMin"], re: /consigne minimum temperature depart/ },
   expRad: { sn: ["ExpRad"], re: /exposant radiateur/ },
@@ -587,8 +594,8 @@ class BacnetHeatingCircuitCard extends HTMLElement {
     // A heating/cooling circuit carries one curve per supply chain (hot
     // water, chilled water) with the very same point names: the points of a
     // curve are those hanging under the same parent, never a mix of both.
-    const curveKeys = ["xBase", "yBase", "xBp", "yBp", "xHi", "yHi", "yMax",
-      "yMin", "expRad", "tOaBase", "spTR"];
+    const curveKeys = ["xBase", "yBase", "xBp", "yBp", "xHi", "yHi", "x3", "y3",
+      "x4", "y4", "yMax", "yMin", "expRad", "tOaBase", "spTR"];
     const isCurvePoint = (p) => curveKeys.some((key) => {
       const def = HC_ROLES[key];
       return def.sn.includes(p.sn) || (!HC_KNOWN_SN.has(p.sn) && def.re.test(p.norm));
@@ -617,7 +624,7 @@ class BacnetHeatingCircuitCard extends HTMLElement {
     // the inflexion point is worked out by the controller: read-only here.
     for (const p of [cv.xBp, cv.yBp]) if (p) p.writable = false;
     const curveRows = [cv.xBase, cv.yBase, cv.xBp, cv.yBp, cv.xHi, cv.yHi,
-      cv.yMin, cv.yMax, cv.expRad, cv.tOaBase, cv.spTR];
+      cv.x3, cv.y3, cv.x4, cv.y4, cv.yMin, cv.yMax, cv.expRad, cv.tOaBase, cv.spTR];
     lists.push(list(this._t("curveSettings"), curveRows));
 
     const others = pts
@@ -648,10 +655,18 @@ class BacnetHeatingCircuitCard extends HTMLElement {
     // X1 / X2 of the curve are the base and high outside temperatures. The
     // inflexion point is a value computed by the controller: it is only
     // drawn (never edited) when it really lies between the two ends.
-    const ends = [
-      pair(cv.xBase, cv.yBase, this._t("base"), "base"),
-      pair(cv.xHi, cv.yHi, this._t("hi"), "hi"),
-    ].filter(Boolean);
+    // A numbered curve is a polyline through its own points (P1..P4), each
+    // of them a setpoint; it has neither a "base" nor a "high" end.
+    const numbered = !!(cv.x3 || cv.y3 || cv.x4 || cv.y4) ||
+      [cv.xBase, cv.yBase, cv.xHi, cv.yHi].some((p) => p && /\dHCrv$/.test(p.sn || ""));
+    const ends = (numbered
+      ? [[cv.xBase, cv.yBase], [cv.xHi, cv.yHi], [cv.x3, cv.y3], [cv.x4, cv.y4]].map(
+          ([px, py], i) => pair(px, py, `P${i + 1}`, "pt"))
+      : [
+          pair(cv.xBase, cv.yBase, this._t("base"), "base"),
+          pair(cv.xHi, cv.yHi, this._t("hi"), "hi"),
+        ]
+    ).filter(Boolean);
     const bp = pair(cv.xBp, cv.yBp, this._t("bp"), "bp calc");
     const pts = ends.slice();
     if (bp) {

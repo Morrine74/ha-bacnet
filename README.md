@@ -181,6 +181,9 @@ integration creates per Siemens installation (*Circuit de chauffage*, …):
   point (outside temperature → supply setpoint). Click an end to change its
   two coordinates. The inflexion point is computed by the controller: it is
   shown read-only, and only when it lies between the two ends.
+  The numbered curve block (`TOa1HCrv` / `SpTFl1HCrv` … `TOa4HCrv` /
+  `SpTFl4HCrv`) is drawn as a polyline through its points P1 to P4, each of
+  them editable.
   A heating/cooling circuit has one curve per supply chain (hot water,
   chilled water): each is drawn on its own, with a Heating / Cooling toggle.
 - **Settings** — operating mode, room setpoints, heating limits, curve
@@ -214,7 +217,7 @@ to be typed. Roles accepted under `points`: `tFl`, `tRt`, `spTFl`, `valve`,
 `cmd1`, `cmd2`, `tOa`, `hc`, `sfty`, `opModMan`, `prOpMod`, `pltSta`, the
 setpoints `spCmf` / `spPcf` / `spEco` / `spPrt`, the limits `limCmf` /
 `limEco`, and the curve `xBase` / `yBase` / `xBp` / `yBp` / `xHi` / `yHi` /
-`yMin` / `yMax` / `expRad`.
+`x3` / `y3` / `x4` / `y4` (numbered curve) / `yMin` / `yMax` / `expRad`.
 
 ## Heat pump card (Lovelace card)
 
