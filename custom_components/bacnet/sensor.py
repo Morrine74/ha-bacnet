@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -65,8 +69,15 @@ class BACnetSensor(BACnetEntity, SensorEntity):
 
     @property
     def state_class(self) -> SensorStateClass | None:
-        """Analog inputs are continuous measurements."""
+        """Analog inputs are measurements, except energy meter indexes.
+
+        An energy value (kWh, Wh, MWh) is the running index of a meter: Home
+        Assistant only builds the sum statistics the Energy dashboard needs
+        for a total, and rejects a "measurement" of device class energy.
+        """
         if self._point.object_type in ANALOG_TYPES:
+            if self._attr_device_class == SensorDeviceClass.ENERGY:
+                return SensorStateClass.TOTAL_INCREASING
             return SensorStateClass.MEASUREMENT
         return None
 

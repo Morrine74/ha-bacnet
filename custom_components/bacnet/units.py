@@ -45,6 +45,7 @@ _UNIT_MAP: dict[str, tuple[str | None, SensorDeviceClass | None]] = {
     "kilowatts": (UnitOfPower.KILO_WATT, SensorDeviceClass.POWER),
     "watt-hours": (UnitOfEnergy.WATT_HOUR, SensorDeviceClass.ENERGY),
     "kilowatt-hours": (UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY),
+    "megawatt-hours": (UnitOfEnergy.MEGA_WATT_HOUR, SensorDeviceClass.ENERGY),
     "volts": (UnitOfElectricPotential.VOLT, SensorDeviceClass.VOLTAGE),
     "millivolts": (
         UnitOfElectricPotential.MILLIVOLT,

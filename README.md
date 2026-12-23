@@ -29,6 +29,7 @@ inside Home Assistant.
 | Trend Logs | 🧪 | `bacnet.read_trend_log` service |
 | Schedules (weekly/exception) | 🧪 | `bacnet.read_schedule` / `bacnet.write_schedule` |
 | Graphical schedule editor | ✅ | Bundled Lovelace card (auto-registered) |
+| Energy dashboard | ✅ | Meter indexes (kWh, Wh, MWh analog inputs) are `total_increasing` energy sensors |
 | Heating circuit overview | ✅ | Bundled Lovelace card (auto-registered) |
 | Heat pump production overview | ✅ | Bundled Lovelace card (auto-registered) |
 | Alarms & events | 🧪 | `bacnet.acknowledge_alarm` service |
