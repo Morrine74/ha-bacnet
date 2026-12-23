@@ -548,9 +548,12 @@ class BacnetHeatPumpCard extends HTMLElement {
 
   _classify() {
     const overrides = this._config.points || {};
+    // A point that left the controller (or the selection) lingers in Home
+    // Assistant as a `restored` placeholder: a name without any BACnet data,
+    // which must not be taken for the live point that replaced it.
     const pts = this._deviceEntityIds()
       .map((id) => this._point(id))
-      .filter(Boolean);
+      .filter((p) => p && !p.a.restored);
     const forced = {};
     for (const [key, entityId] of Object.entries(overrides)) {
       let p = pts.find((x) => x.id === entityId);
@@ -573,7 +576,11 @@ class BacnetHeatPumpCard extends HTMLElement {
       };
       if (forced[prefix + key]) return settle(forced[prefix + key]);
       const ok = extra || (() => true);
-      const take = (pred) => settle(pool.find((p) => !p.used && pred(p) && ok(p)));
+      // A point that answers wins over a dead one with the same name.
+      const take = (pred) => {
+        const fits = (p) => !p.used && pred(p) && ok(p);
+        return settle(pool.find((p) => p.avail && fits(p)) || pool.find(fits));
+      };
       return (
         take((p) => def.sn.includes(p.sn)) ||
         (def.re ? take((p) => !HP_KNOWN_SN.has(p.sn) && def.re.test(p.norm)) : null)

@@ -63,6 +63,7 @@ const HC_I18N = {
     curve: "Courbe de chauffe",
     curveSettings: "Réglages de la courbe",
     curveNone: "Courbe non disponible sur cette installation.",
+    curveGone: "Les points de la courbe ne répondent plus. Si le programme de l'automate a changé, sélectionnez les nouveaux points dans la configuration BACnet (Gérer un périphérique).",
     others: "Autres points",
     base: "Base",
     bp: "Inflexion",
@@ -126,6 +127,7 @@ const HC_I18N = {
     curve: "Heating curve",
     curveSettings: "Curve settings",
     curveNone: "No heating curve on this installation.",
+    curveGone: "The curve points no longer answer. If the controller program changed, select the new points in the BACnet configuration (Manage a device).",
     others: "Other points",
     base: "Base",
     bp: "Inflexion",
@@ -452,9 +454,13 @@ class BacnetHeatingCircuitCard extends HTMLElement {
 
   _classify() {
     const overrides = this._config.points || {};
-    const pts = this._deviceEntityIds()
+    // A point that left the controller (or the selection) lingers in Home
+    // Assistant as a `restored` placeholder: a name without any BACnet data,
+    // which must not be taken for the live point that replaced it.
+    const all = this._deviceEntityIds()
       .map((id) => this._point(id))
       .filter(Boolean);
+    const pts = all.filter((p) => !p.a.restored);
     const forced = {};
     for (const [role, entityId] of Object.entries(overrides)) {
       let p = pts.find((x) => x.id === entityId);
@@ -464,8 +470,10 @@ class BacnetHeatingCircuitCard extends HTMLElement {
         forced[role] = p;
       }
     }
+    // A point that answers wins over a dead one with the same name.
     const find = (pred) => {
-      const p = pts.find((x) => !x.used && pred(x));
+      const ok = (x) => !x.used && pred(x);
+      const p = pts.find((x) => x.avail && ok(x)) || pts.find(ok);
       if (p) p.used = true;
       return p || null;
     };
@@ -600,7 +608,11 @@ class BacnetHeatingCircuitCard extends HTMLElement {
       const def = HC_ROLES[key];
       return def.sn.includes(p.sn) || (!HC_KNOWN_SN.has(p.sn) && def.re.test(p.norm));
     });
-    const curvePoints = pts.filter((p) => !p.used && isCurvePoint(p));
+    // An unavailable point has lost its place in the tree: it says nothing
+    // about the branches, unless nothing else is left.
+    const curveAll = pts.filter((p) => !p.used && isCurvePoint(p));
+    const curveLive = curveAll.filter((p) => p.avail);
+    const curvePoints = curveLive.length ? curveLive : curveAll;
     const branchNames = [...new Set(curvePoints.map((p) => p.branch))];
     // Only the two levels above the point are looked at: the circuit itself
     // may well be called "chauffage/rafraîchissement".
@@ -632,10 +644,13 @@ class BacnetHeatingCircuitCard extends HTMLElement {
       .sort((a, b) =>
         (a.group + "\u0000" + a.leaf).localeCompare(b.group + "\u0000" + b.leaf)
       );
+    const curve = this._buildCurve(cv, syn);
     return {
       syn, pumps, pltSta, prOpMod,
       lists: lists.filter((l) => l.rows.length),
-      curve: this._buildCurve(cv, syn),
+      curve,
+      // No curve, yet curve points that died: say so rather than "none".
+      curveGone: !curve && all.some((p) => !p.avail && isCurvePoint(p)),
       curveBranch: dual ? shown : null,
       others, count: pts.length,
     };
@@ -827,7 +842,7 @@ device: &lt;device id&gt;</pre>`;
             `<button data-act="branch" data-v="${b}" class="${b === m.curveBranch ? "sel" : ""}">${hcEsc(this._t(b === "hot" ? "heating" : "cooling"))}</button>`
           ).join("")}</div>`
         : "";
-      top.push(`<section class="box"><div class="box-h"><h3>${hcEsc(this._t("curve"))}</h3>${toggle}</div>${this._renderCurve(m.curve)}</section>`);
+      top.push(`<section class="box"><div class="box-h"><h3>${hcEsc(this._t("curve"))}</h3>${toggle}</div>${this._renderCurve(m.curve, m.curveGone)}</section>`);
     }
     const lists = show("settings")
       ? m.lists.map((l) => this._renderList(l.title, l.rows)).join("")
@@ -953,8 +968,8 @@ device: &lt;device id&gt;</pre>`;
       </svg>`;
   }
 
-  _renderCurve(c) {
-    if (!c) return `<div class="note">${hcEsc(this._t("curveNone"))}</div>`;
+  _renderCurve(c, gone) {
+    if (!c) return `<div class="note">${hcEsc(this._t(gone ? "curveGone" : "curveNone"))}</div>`;
     const { W, H, L, R, T, B } = c;
     const f = (v) => v.toFixed(1);
     let g = "";
